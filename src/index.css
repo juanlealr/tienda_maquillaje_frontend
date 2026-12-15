@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+/* Colores tomados del logo y las publicaciones de Dulce Brillo */
+@theme {
+  --color-crema: #faf3eb;
+  --color-nube: #fce9ea;
+  --color-rosa: #f5c7d4;
+  --color-vino: #7c3d55;
+  --color-vino-oscuro: #5f2c41;
+  --color-oro: #d9b957;
+  --font-sans: "Roboto Variable", system-ui, sans-serif;
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-script: "Dancing Script", cursive;
+}
+
+body { @apply bg-crema font-sans text-vino antialiased; }
+h1, h2, h3 { font-family: var(--font-serif); text-wrap: balance; }
+:focus-visible { outline: 3px solid var(--color-vino); outline-offset: 2px; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+/* En la capa components para que las utilidades (pl-11, w-full…) puedan ajustarlas */
+@layer components {
+  /* 16px evita que el iPhone haga zoom al escribir */
+  .campo { @apply w-full rounded-xl border border-rosa bg-white px-4 py-3 text-base text-vino placeholder:text-vino/50; }
+  .boton { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-vino px-6 py-3 font-medium text-crema hover:bg-vino-oscuro disabled:opacity-50; }
+  .boton-suave { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-vino/30 bg-white px-4 py-2 text-sm font-medium text-vino hover:bg-nube disabled:opacity-40; }
+
+  /* Mancha de acuarela, el motivo de la marca */
+  .acuarela { background: radial-gradient(closest-side, #f5c7d4 0%, #f9dbe0 62%, rgb(252 233 234 / 0) 100%); }
+}
+
+@keyframes subir { from { transform: translateY(100%); } to { transform: none; } }
+.hoja { animation: subir .22s ease-out; }
+@media (prefers-reduced-motion: reduce) { .hoja { animation: none; } }
