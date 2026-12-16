@@ -4,6 +4,7 @@ import { useCart } from '../lib/cart.jsx'
 import { money } from '../lib/format.js'
 import { ChatIcon, CloseIcon } from './Icons.jsx'
 import Stepper from './Stepper.jsx'
+import Swatch from './Swatch.jsx'
 
 /** Hoja inferior en celular, panel lateral en computador */
 export default function CartDrawer() {
@@ -58,7 +59,7 @@ export default function CartDrawer() {
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{i.name}</p>
                   <p className="flex items-center gap-1.5 text-sm text-vino/75">
-                    {i.color && <span className="size-3 rounded-full" style={{ background: i.color }} />}{i.shade}
+                    {(i.color || i.swatch) && <Swatch image={i.swatch} color={i.color} className="size-5" />}{i.shade}
                   </p>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <Stepper value={i.quantity} max={i.stock} onChange={(q) => setQuantity(i.variantId, q)} />

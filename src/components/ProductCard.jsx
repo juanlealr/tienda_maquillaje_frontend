@@ -1,10 +1,12 @@
 import { Link } from 'react-router'
 import { priceLabel } from '../lib/format.js'
+import { productImages } from '../lib/images.js'
+import Swatch from './Swatch.jsx'
 
 export default function ProductCard({ product }) {
   const soldOut = product.variants.every((v) => v.stock === 0)
-  const colors = product.variants.filter((v) => v.hexColor)
-  const image = product.imageUrl || product.variants.find((v) => v.imageUrl)?.imageUrl
+  const colors = product.variants.filter((v) => v.hexColor || v.imageUrl)
+  const image = productImages(product)[0]
   return (
     <Link to={`/producto/${product.id}`} className="block">
       <div className="relative aspect-[4/5] overflow-hidden rounded-t-full rounded-b-2xl bg-nube">
@@ -18,7 +20,7 @@ export default function ProductCard({ product }) {
       <p className="font-bold">{priceLabel(product)}</p>
       {colors.length > 0 && (
         <div className="mt-1 flex items-center gap-1" aria-label={`${colors.length} tonos`}>
-          {colors.slice(0, 5).map((v) => <span key={v.id} className="size-4 rounded-full ring-1 ring-vino/20" style={{ background: v.hexColor }} />)}
+          {colors.slice(0, 5).map((v) => <Swatch key={v.id} image={v.imageUrl} color={v.hexColor} className="size-5" />)}
           {colors.length > 5 && <span className="text-xs">+{colors.length - 5}</span>}
         </div>
       )}

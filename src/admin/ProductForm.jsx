@@ -1,6 +1,9 @@
 import { useState } from 'react'
+import Swatch from '../components/Swatch.jsx'
+import { productImages } from '../lib/images.js'
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024
+const MAX_PHOTOS = 8
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 const blankShade = () => ({ key: crypto.randomUUID(), shadeName: '', hexColor: '', price: '', stock: 0, imageUrl: '' })
@@ -31,8 +34,7 @@ export default function ProductForm({ call, product, categories, onClose }) {
     brand: product.brand ?? '',
     description: product.description ?? '',
     basePrice: product.basePrice ?? '',
-    imageUrl: product.imageUrl ?? '',
-    imagePreview: product.imageUrl ?? '',
+    images: productImages(product),
     featured: product.featured ?? false,
     active: product.active ?? true,
     uploadingImage: false,
@@ -75,26 +77,39 @@ export default function ProductForm({ call, product, categories, onClose }) {
     return result.imageUrl
   }
 
-  async function handleMainImage(event) {
-    const file = event.target.files?.[0]
+  async function handleProductImages(event) {
+    const files = [...event.target.files]
     event.target.value = ''
-    if (!file) return
-    const previousUrl = form.imageUrl
-    const preview = URL.createObjectURL(file)
+    if (!files.length) return
+    const room = MAX_PHOTOS - form.images.length
     setBusy(true)
-    setMessage('')
-    setForm((old) => ({ ...old, imagePreview: preview, uploadingImage: true }))
+    setForm((old) => ({ ...old, uploadingImage: true }))
+    let done = 0
     try {
-      const imageUrl = await uploadImage(file, 'products')
-      setForm((old) => ({ ...old, imageUrl, imagePreview: imageUrl, uploadingImage: false }))
-      setMessage('Fotografía principal cargada correctamente.')
+      for (const file of files.slice(0, room)) {
+        setMessage(`Subiendo foto ${done + 1} de ${Math.min(files.length, room)}…`)
+        const url = await uploadImage(file, 'products')
+        setForm((old) => ({ ...old, images: [...old.images, url] }))
+        done++
+      }
+      setMessage(files.length > room
+        ? `Solo caben ${MAX_PHOTOS} fotos; se subieron ${done}. Guarda el producto.`
+        : 'Fotos cargadas. No olvides guardar el producto.')
     } catch (e) {
-      setForm((old) => ({ ...old, imageUrl: previousUrl, imagePreview: previousUrl, uploadingImage: false }))
-      setMessage(e.message)
+      setMessage(`${e.message} Se subieron ${done} fotos.`)
     } finally {
+      setForm((old) => ({ ...old, uploadingImage: false }))
       setBusy(false)
     }
   }
+
+  const movePhoto = (from, to) => setForm((old) => {
+    const images = [...old.images]
+    images.splice(to, 0, ...images.splice(from, 1))
+    return { ...old, images }
+  })
+
+  const removePhoto = (index) => setForm((old) => ({ ...old, images: old.images.filter((_, i) => i !== index) }))
 
   async function handleShadeImage(key, event) {
     const file = event.target.files?.[0]
@@ -130,7 +145,7 @@ export default function ProductForm({ call, product, categories, onClose }) {
         brand: form.brand.trim() || null,
         description: form.description.trim() || null,
         basePrice: Number(form.basePrice),
-        imageUrl: form.imageUrl || null,
+        imageUrls: form.images,
         featured: form.featured,
         active: form.active,
       }
@@ -196,22 +211,29 @@ export default function ProductForm({ call, product, categories, onClose }) {
       <label className="block">Descripción<textarea className="campo mt-1" rows="3" maxLength="2000" {...field('description')} /></label>
 
       <section className="space-y-2">
-        <span className="block font-medium">Fotografía principal del producto</span>
-        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-vino/30 bg-white p-5 text-center hover:bg-nube">
-          <span className="text-3xl" aria-hidden="true">📷</span>
-          <span className="font-medium">{form.uploadingImage ? 'Subiendo fotografía…' : 'Seleccionar fotografía'}</span>
-          <span className="text-xs text-gray-500">JPG, PNG o WEBP · Máximo 5 MB</span>
-          <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleMainImage} disabled={busy} />
-        </label>
-        {form.imagePreview && (
-          <div className="flex items-center gap-3 rounded-xl bg-white p-2">
-            <img src={form.imagePreview} alt="Vista previa del producto" className="h-24 w-24 rounded-lg object-cover" />
-            <div className="min-w-0 flex-1 text-sm">
-              <p className="font-medium">{form.uploadingImage ? 'Cargando a Supabase…' : 'Fotografía seleccionada'}</p>
-              {!form.uploadingImage && <p className="text-xs text-green-700">Lista para guardar</p>}
-            </div>
-            <button type="button" className="boton-suave" disabled={busy} onClick={() => setForm((old) => ({ ...old, imageUrl: '', imagePreview: '' }))}>Quitar</button>
-          </div>
+        <span className="block font-medium">Fotos del producto (carrusel)</span>
+        <p className="text-sm">La primera es la principal. Hasta {MAX_PHOTOS} fotos, JPG, PNG o WEBP de máximo 5 MB.</p>
+        {form.images.length > 0 && (
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {form.images.map((url, i) => (
+              <li key={url} className="rounded-xl bg-white p-2">
+                <img src={url} alt={`Foto ${i + 1}`} className="aspect-square w-full rounded-lg object-cover" />
+                <p className="mt-1 text-center text-xs">{i === 0 ? 'Principal' : `Foto ${i + 1}`}</p>
+                <div className="flex justify-between">
+                  <button type="button" className="size-10 text-xl disabled:opacity-25" disabled={busy || i === 0} onClick={() => movePhoto(i, i - 1)} aria-label={`Mover foto ${i + 1} antes`}>‹</button>
+                  <button type="button" className="min-h-10 text-xs underline" disabled={busy} onClick={() => removePhoto(i)}>Quitar</button>
+                  <button type="button" className="size-10 text-xl disabled:opacity-25" disabled={busy || i === form.images.length - 1} onClick={() => movePhoto(i, i + 1)} aria-label={`Mover foto ${i + 1} después`}>›</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {form.images.length < MAX_PHOTOS && (
+          <label className="flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-vino/30 bg-white p-5 text-center hover:bg-nube">
+            <span className="font-medium">{form.uploadingImage ? 'Subiendo…' : 'Agregar fotos'}</span>
+            <span className="text-xs">Puedes elegir varias a la vez</span>
+            <input className="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={handleProductImages} disabled={busy} />
+          </label>
         )}
       </section>
 
@@ -240,12 +262,18 @@ export default function ProductForm({ call, product, categories, onClose }) {
           </div>
 
           <div className="space-y-2">
-            <span className="block text-sm font-medium">Fotografía del tono (opcional)</span>
+            <span className="block text-sm font-medium">Foto para el círculo del tono (opcional)</span>
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-vino/30 px-3 py-2 text-sm hover:bg-nube">
               📷 {s.uploadingImage ? 'Subiendo…' : 'Elegir imagen'}
               <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => handleShadeImage(s.key, e)} />
             </label>
-            {s.previewUrl && <img src={s.previewUrl} alt={`Fotografía de ${s.shadeName}`} className="h-20 w-20 rounded-lg object-cover" />}
+            {s.previewUrl && (
+              <div className="flex items-center gap-3">
+                <Swatch image={s.previewUrl} color={s.hexColor} className="size-14" />
+                <span className="text-sm">Así se verá el tono</span>
+                <button type="button" className="py-2 text-sm underline" disabled={busy} onClick={() => change(s.key, { imageUrl: '', previewUrl: '' })}>Quitar foto</button>
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-2">

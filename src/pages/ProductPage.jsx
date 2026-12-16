@@ -5,6 +5,9 @@ import { useCart } from '../lib/cart.jsx'
 import { money } from '../lib/format.js'
 import Stepper from '../components/Stepper.jsx'
 import Status from '../components/Status.jsx'
+import Swatch from '../components/Swatch.jsx'
+import Carousel from '../components/Carousel.jsx'
+import { productImages } from '../lib/images.js'
 
 export default function ProductPage() {
   const { id } = useParams()
@@ -26,14 +29,11 @@ export default function ProductPage() {
   const inCart = items.find((i) => i.variantId === variant.id)?.quantity ?? 0
   const available = Math.max(0, Math.min(variant.stock, 100) - inCart)
   const amount = Math.min(quantity, Math.max(available, 1))
-  const image = variant.imageUrl || product.imageUrl
 
   return (
     <div className="pt-4 md:grid md:grid-cols-2 md:gap-10 md:pt-8">
-      <div className="aspect-square overflow-hidden rounded-3xl bg-nube md:aspect-[4/5]">
-        {image
-          ? <img src={image} alt={`${product.name}, tono ${variant.shadeName}`} className="size-full object-cover" />
-          : <span className="grid size-full place-items-center font-script text-4xl">Dulce Brillo</span>}
+      <div className="min-w-0">
+        <Carousel key={product.id} images={productImages(product)} alt={product.name} />
       </div>
 
       <div className="pt-4 md:pt-0">
@@ -52,11 +52,11 @@ export default function ProductPage() {
                 <button key={v.id} type="button" disabled={out} aria-pressed={active}
                   aria-label={out ? `${v.shadeName}, agotado` : v.shadeName}
                   onClick={() => { setVariantId(v.id); setQuantity(1); setAdded(false) }}
-                  className={v.hexColor
-                    ? `relative size-12 rounded-full border-2 p-1 ${active ? 'border-vino' : 'border-transparent'} disabled:opacity-35`
+                  className={v.hexColor || v.imageUrl
+                    ? `relative size-14 rounded-full border-2 p-1 ${active ? 'border-vino' : 'border-transparent'} disabled:opacity-35`
                     : `min-h-11 rounded-full px-4 text-sm ${active ? 'bg-vino text-crema' : 'bg-white ring-1 ring-rosa'} disabled:opacity-35`}>
-                  {v.hexColor ? <span className="block size-full rounded-full ring-1 ring-vino/20" style={{ background: v.hexColor }} /> : v.shadeName}
-                  {out && v.hexColor && <span className="absolute top-1/2 left-1 h-0.5 w-10 -rotate-45 bg-vino" />}
+                  {v.hexColor || v.imageUrl ? <Swatch image={v.imageUrl} color={v.hexColor} className="size-full" /> : v.shadeName}
+                  {out && (v.hexColor || v.imageUrl) && <span className="absolute top-1/2 left-1.5 h-0.5 w-11 -rotate-45 bg-vino" />}
                 </button>
               )
             })}

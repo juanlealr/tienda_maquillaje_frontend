@@ -3,11 +3,12 @@ import { Link } from 'react-router'
 import { api } from '../lib/api.js'
 import Login from './Login.jsx'
 import Products from './Products.jsx'
+import Inventory from './Inventory.jsx'
 import Categories from './Categories.jsx'
 import Account from './Account.jsx'
 
 const KEY = 'dulce-brillo-token'
-const tabs = { productos: 'Productos', categorias: 'Categorías', cuenta: 'Cuenta' }
+const tabs = { productos: 'Productos', inventario: 'Inventario', categorias: 'Categorías', cuenta: 'Cuenta' }
 
 export default function Admin() {
   const [token, setToken] = useState(() => sessionStorage.getItem(KEY))
@@ -43,13 +44,14 @@ export default function Admin() {
           <button className="boton-suave" onClick={() => logout()}>Salir</button>
         </div>
       </header>
-      <nav className="mb-5 grid grid-cols-3 gap-1 rounded-full bg-nube p-1">
+      <nav className="mb-5 grid grid-cols-4 gap-1 rounded-full bg-nube p-1">
         {Object.entries(tabs).map(([key, label]) => (
           <button key={key} onClick={() => setTab(key)} aria-pressed={tab === key}
-            className={`min-h-11 rounded-full text-sm font-medium ${tab === key ? 'bg-vino text-crema' : ''}`}>{label}</button>
+            className={`min-h-11 rounded-full text-xs font-medium sm:text-sm ${tab === key ? 'bg-vino text-crema' : ''}`}>{label}</button>
         ))}
       </nav>
       {tab === 'productos' && <Products call={call} />}
+      {tab === 'inventario' && <Inventory call={call} />}
       {tab === 'categorias' && <Categories call={call} />}
       {tab === 'cuenta' && <Account call={call} />}
     </div>
