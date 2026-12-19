@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { money } from '../lib/format.js'
+import { priceLabel } from '../lib/format.js'
 import ProductForm from './ProductForm.jsx'
 
 export default function Products({ call }) {
@@ -44,7 +44,7 @@ export default function Products({ call }) {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{p.name}</p>
-                <p className="text-sm text-vino/75">{money(p.basePrice)}, {stock} en inventario{!p.active && ', oculto'}</p>
+                <p className="text-sm text-vino/75">{priceLabel(p)}, {stock} en inventario{!p.active && ', oculto'}</p>
               </div>
               <button className="boton-suave" onClick={() => { setMessage(''); setEditing(p) }}>Editar</button>
             </li>

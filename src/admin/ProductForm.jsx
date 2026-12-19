@@ -12,7 +12,7 @@ const toForm = (v) => ({
   ...v,
   key: String(v.id),
   hexColor: v.hexColor ?? '',
-  price: v.priceOverride ?? '',
+  price: v.price ?? '', // precio final que ve la clienta
   imageUrl: v.imageUrl ?? '',
   previewUrl: v.imageUrl ?? '',
   uploadingImage: false,
@@ -21,7 +21,7 @@ const toForm = (v) => ({
 const shadeBody = (s) => ({
   shadeName: s.shadeName.trim(),
   hexColor: s.hexColor || null,
-  price: s.price === '' ? null : Number(s.price),
+  price: Number(s.price),
   stock: Number(s.stock),
   imageUrl: s.imageUrl || null,
 })
@@ -33,7 +33,6 @@ export default function ProductForm({ call, product, categories, onClose }) {
     name: product.name ?? '',
     brand: product.brand ?? '',
     description: product.description ?? '',
-    basePrice: product.basePrice ?? '',
     images: productImages(product),
     featured: product.featured ?? false,
     active: product.active ?? true,
@@ -138,13 +137,18 @@ export default function ProductForm({ call, product, categories, onClose }) {
       setMessage('Espera a que terminen de cargarse todas las fotografías.')
       return
     }
+    if (shades.some((s) => !s.shadeName.trim())) {
+      setMessage('Escribe el nombre de cada tono (usa «Único» si el producto no tiene tonos).')
+      return
+    }
     run(async () => {
       const body = {
         categoryId: Number(form.categoryId),
         name: form.name.trim(),
         brand: form.brand.trim() || null,
         description: form.description.trim() || null,
-        basePrice: Number(form.basePrice),
+        // El precio del producto es el más bajo de sus tonos (solo se usa internamente)
+        basePrice: Math.min(...shades.map((s) => Number(s.price))),
         imageUrls: form.images,
         featured: form.featured,
         active: form.active,
@@ -152,22 +156,19 @@ export default function ProductForm({ call, product, categories, onClose }) {
       if (isNew) {
         await call('/api/admin/products', { method: 'POST', body: { ...body, variants: shades.map(shadeBody) } })
         onClose('Producto creado.')
-      } else {
-        await call(`/api/admin/products/${product.id}`, { method: 'PUT', body })
-        onClose('Producto guardado.')
+        return
       }
-    })
-  }
-
-  function saveShade(shade) {
-    if (!shade.shadeName.trim()) return setMessage('Escribe el nombre del tono.')
-    if (shade.uploadingImage) return setMessage('Espera a que termine de cargarse la fotografía del tono.')
-    run(async () => {
-      const saved = shade.id
-        ? await call(`/api/admin/variants/${shade.id}`, { method: 'PUT', body: shadeBody(shade) })
-        : await call(`/api/admin/products/${product.id}/variants`, { method: 'POST', body: shadeBody(shade) })
-      setShades((list) => list.map((s) => (s.key === shade.key ? toForm(saved) : s)))
-      setMessage(`Tono «${saved.shadeName}» guardado.`)
+      await call(`/api/admin/products/${product.id}`, { method: 'PUT', body })
+      // Guarda también el precio, el stock y los demás datos de cada tono
+      for (const shade of shades) {
+        try {
+          await call(shade.id ? `/api/admin/variants/${shade.id}` : `/api/admin/products/${product.id}/variants`,
+            { method: shade.id ? 'PUT' : 'POST', body: shadeBody(shade) })
+        } catch (e) {
+          throw new Error(`No se pudo guardar el tono «${shade.shadeName}»: ${e.message}`)
+        }
+      }
+      onClose('Producto guardado.')
     })
   }
 
@@ -204,10 +205,7 @@ export default function ProductForm({ call, product, categories, onClose }) {
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </label>
-      <div className="grid grid-cols-2 gap-3">
-        <label>Marca<input className="campo mt-1" maxLength="80" {...field('brand')} /></label>
-        <label>Precio (COP)<input className="campo mt-1" type="number" inputMode="numeric" min="0" required {...field('basePrice')} /></label>
-      </div>
+      <label className="block">Marca<input className="campo mt-1" maxLength="80" {...field('brand')} /></label>
       <label className="block">Descripción<textarea className="campo mt-1" rows="3" maxLength="2000" {...field('description')} /></label>
 
       <section className="space-y-2">
@@ -240,13 +238,14 @@ export default function ProductForm({ call, product, categories, onClose }) {
       <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 accent-vino" {...check('featured')} />Mostrar en el inicio</label>
       <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 accent-vino" {...check('active')} />Visible en la tienda</label>
 
-      <h3 className="pt-2 text-lg">Tonos e inventario</h3>
+      <h3 className="pt-2 text-lg">Tonos, precios e inventario</h3>
       {shades.map((s) => (
         <fieldset key={s.key} className="space-y-3 rounded-2xl bg-white p-3">
           <legend className="sr-only">Tono {s.shadeName}</legend>
-          <div className="grid grid-cols-[1fr_6rem] gap-3">
-            <label>Tono<input className="campo mt-1" required={isNew} maxLength="80" value={s.shadeName} onChange={(e) => change(s.key, { shadeName: e.target.value })} /></label>
-            <label>Stock<input className="campo mt-1" type="number" inputMode="numeric" min="0" required={isNew} value={s.stock} onChange={(e) => change(s.key, { stock: e.target.value })} /></label>
+          <label className="block">Tono<input className="campo mt-1" required maxLength="80" value={s.shadeName} onChange={(e) => change(s.key, { shadeName: e.target.value })} /></label>
+          <div className="grid grid-cols-2 gap-3">
+            <label>Precio (COP)<input className="campo mt-1" type="number" inputMode="numeric" min="0" required value={s.price} onChange={(e) => change(s.key, { price: e.target.value })} /></label>
+            <label>Stock<input className="campo mt-1" type="number" inputMode="numeric" min="0" required value={s.stock} onChange={(e) => change(s.key, { stock: e.target.value })} /></label>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -258,7 +257,6 @@ export default function ProductForm({ call, product, categories, onClose }) {
                   : <span className="text-sm">Sin color</span>}
               </div>
             </div>
-            <label>Precio propio<input className="campo mt-1" type="number" inputMode="numeric" min="0" placeholder="Opcional" value={s.price} onChange={(e) => change(s.key, { price: e.target.value })} /></label>
           </div>
 
           <div className="space-y-2">
@@ -278,14 +276,13 @@ export default function ProductForm({ call, product, categories, onClose }) {
 
           <div className="flex justify-end gap-2">
             <button type="button" className="boton-suave" disabled={busy || shades.length === 1} onClick={() => removeShade(s)}>Eliminar tono</button>
-            {!isNew && <button type="button" className="boton-suave" disabled={busy} onClick={() => saveShade(s)}>Guardar tono</button>}
           </div>
         </fieldset>
       ))}
       <button type="button" className="boton-suave w-full" disabled={busy} onClick={() => setShades((list) => [...list, blankShade()])}>Agregar otro tono</button>
 
       {alert}
-      {!isNew && <p className="text-sm">Los cambios de cada tono se guardan con «Guardar tono».</p>}
+      {!isNew && <p className="text-sm">«Guardar producto» guarda también el precio y el stock de todos los tonos.</p>}
       <button className="boton w-full" disabled={busy || form.uploadingImage || shades.some((s) => s.uploadingImage)}>
         {busy ? 'Procesando…' : (isNew ? 'Crear producto' : 'Guardar producto')}
       </button>
